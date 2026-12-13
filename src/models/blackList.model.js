@@ -1,20 +1,23 @@
-const mongoose = require("mongoose");
+const { pool } = require("../config/db");
 
+async function isBlacklisted(token) {
+  const { rows } = await pool.query(
+    "SELECT 1 FROM token_blacklist WHERE token = $1 LIMIT 1",
+    [token]
+  );
+  return rows.length > 0;
+}
 
-const tokenBlacklistSchema = new mongoose.Schema({
-    token: {
-        type: String,
-        required: [ true, "Token is required to blacklist" ],
-        unique: [ true, "Token is already blacklisted" ]
-    }
-}, {
-    timestamps: true
-})
+async function create({ token }) {
+  await pool.query(
+    `INSERT INTO token_blacklist (token)
+     VALUES ($1)
+     ON CONFLICT (token) DO NOTHING`,
+    [token]
+  );
+}
 
-tokenBlacklistSchema.index({ createdAt: 1 }, {
-    expireAfterSeconds: 60 * 60 * 24 * 3 // 3 days
-})
-
-const tokenBlackListModel = mongoose.model("tokenBlackList", tokenBlacklistSchema);
-
-module.exports = tokenBlackListModel;
+module.exports = {
+  isBlacklisted,
+  create,
+};
